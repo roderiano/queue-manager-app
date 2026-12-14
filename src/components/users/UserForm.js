@@ -40,7 +40,9 @@ class UserForm extends React.Component {
                 }
             }
             else if(this.props.method === "update") {
-                response = await api.put("users/" + this.props.match.params.id + "/", { username, password, first_name, last_name, email, is_superuser, place });
+                const data = { username, first_name, last_name, email, is_superuser, place };
+                if (password) data.password = password;
+                response = await api.put("users/" + this.props.match.params.id + "/", data);
 
                 if(response.status === 200) {
                     message.success("User \"" + response.data.username + "\" was updated successfully.");
@@ -68,7 +70,6 @@ class UserForm extends React.Component {
             if(response.status === 200) {
                 this.setState({ id: response.data.id,
                                     username: response.data.username, 
-                                    password: response.data.password, 
                                     first_name: response.data.first_name, 
                                     last_name: response.data.last_name, 
                                     email: response.data.email, 
@@ -78,7 +79,7 @@ class UserForm extends React.Component {
 
             response = await api.get("users/" + this.props.match.params.id  + "/profile/");
             if(response.status === 200) {
-                await this.setState({ place: response.data[0].place, });
+                this.setState({ place: response.data.length ? response.data[0].place : '' });
             }
         } catch (err) {
             if (err.response) {
@@ -139,8 +140,8 @@ class UserForm extends React.Component {
                     <Row>
                         <Col span={1}/>
                         <Col span={9}>
-                            <Form.Item label="Place" rules={[{ type: 'email' }]}>
-                                <Input value={this.state.place} onChange={e => this.setState({ place: e.target.value })}/>
+                            <Form.Item label="Place" required>
+                                <Input required maxLength={50} value={this.state.place} onChange={e => this.setState({ place: e.target.value })}/>
                             </Form.Item>
                         </Col>
                         <Col span={1}/>

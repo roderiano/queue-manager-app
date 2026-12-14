@@ -1,60 +1,49 @@
 import React from 'react';
-import { withRouter, } from 'react-router-dom';
-import { List, Row, Col, message, Typography, Divider } from 'antd';
+import { Link } from 'react-router-dom';
+import { Alert, List, Row, Col, Typography, Divider } from 'antd';
 import api from '../../services/api';
-import moment from 'moment';
-import { BellOutlined, FieldTimeOutlined, ClockCircleOutlined,  } from '@ant-design/icons';
-import Chart from 'chart.js';
 
-const { Title, } = Typography
+const { Title } = Typography;
 
 class Monitor extends React.Component {
+    state = { lastTokensData: [], error: null };
 
-    state = {
-        lastTokensData: [],
-        actualToken: null,
+    componentDidMount() {
+        this.getLastTokens();
+    }
+
+    componentWillUnmount() {
+        this.stopped = true;
+        clearTimeout(this.timer);
+    }
+
+    getLastTokens = async () => {
+        let delay = 1000;
+        try {
+            const { data } = await api.get('tokens/monitor/', { timeout: 10000 });
+            if (this.stopped) return;
+            this.setState({ lastTokensData: data, error: null });
+        } catch (err) {
+            if (this.stopped) return;
+            if (err.response && err.response.status === 401) {
+                this.setState({ error: <Link to="/" onClick={() => localStorage.removeItem('token')}>Faça login para acessar o monitor.</Link> });
+                return;
+            }
+            this.setState({ error: 'Falha ao atualizar o monitor. Tentando novamente em 5 segundos.' });
+            delay = 5000;
+        }
+        this.timer = setTimeout(this.getLastTokens, delay);
     };
 
-    componentDidMount = () => {
-        this.timer = setInterval( () => {
-            this.getLastTokens();
-        }, 1000)
-    }
-
-    getLastTokens = async e => {
-        try {
-            let response;
-            let lastTokensData;
-            let actualToken;
-
-            response = await api.get("tokens/monitor/");
-
-            if(response.data.length > 0) {
-                lastTokensData = response.data;
-                actualToken = lastTokensData[0];
-                this.setState({ lastTokensData: lastTokensData, actualToken: actualToken });
-            }
-        } catch (err) {
-            if (err.response) {
-                Object.keys(err.response.data).map(function(keyName) {
-                    message.error(keyName + ": " + err.response.data[keyName]);  
-                    return keyName;
-                }) 
-            }
-            else {
-                message.error(err.message);   
-            }
-            
-            await this.setState({ waitingResponse: false });
-        }
-    }
-
-    render () {
+    render() {
+        const { lastTokensData, error } = this.state;
+        const current = lastTokensData[0] || {};
         return (
             <Row gutter={16} style={{ height: '100%', margin: '0'}}>
+                {error && <Col span={24}><Alert type="warning" message={error} /></Col>}
                 <Col span={19} style={{ paddingTop: '10%'}}>
-                    <Title style={{textAlign: 'center'}}>KEY: { this.state.lastTokensData.length === 0 ? "-" : this.state.actualToken.key  }</Title>
-                    <Title style={{textAlign: 'center'}}>PLACE: { this.state.lastTokensData.length === 0 ? "-" : this.state.actualToken.place  }</Title>
+                    <Title style={{textAlign: 'center'}}>KEY: { current.key || "-"  }</Title>
+                    <Title style={{textAlign: 'center'}}>PLACE: { current.place || "-"  }</Title>
                 </Col>
                 <Col span={5}>
                     <Title strong style={{ height: '5%', textAlign: 'center'}}>Recent Tokens</Title>
@@ -62,10 +51,10 @@ class Monitor extends React.Component {
                     <List
                         className="monitor-list"
                         style={{ height: '90%', margin: '0'}}
-                        dataSource={this.state.lastTokensData}
+                        dataSource={lastTokensData}
                         renderItem={item => (
-                        <List.Item key={item.id} style={{ height: '18%',}}>
-                            <Title level={4} style={{textAlign: 'center', width: '100%'}}>KEY: {item.key}<br/>PLACE: {item.place}</Title>
+                        <List.Item key={item.key} style={{ height: '18%',}}>
+                            <Title level={4} style={{textAlign: 'center', width: '100%'}}>KEY: {item.key}<br/>PLACE: {item.place || "-"}</Title>
                         </List.Item>
                         )}
                         >
@@ -77,4 +66,4 @@ class Monitor extends React.Component {
     }
 }
 
-export default withRouter(Monitor);
+export default Monitor;
